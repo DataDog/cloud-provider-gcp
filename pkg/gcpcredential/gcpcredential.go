@@ -366,9 +366,8 @@ func (g *ContainerRegistryProvider) executeWorkloadIdentityExchange(ctx context.
 	return federatedToken, nil
 }
 
-func (g *ContainerRegistryProvider) exchangeKSATokenForFederated(ctx context.Context, workloadPool string) (string, error) {
-	// Audience format: identitynamespace:<POOL_ID>:<PROVIDER_URL>
-	audience := fmt.Sprintf("identitynamespace:%s:%s", workloadPool, g.IdentityProvider)
+func (g *ContainerRegistryProvider) exchangeKSATokenForFederated(ctx context.Context, _ string) (string, error) {
+	audience := g.IdentityProvider
 	klog.V(4).Infof("auth-provider-gcp: Constructed STS Full Audience: %s", audience)
 
 	payload := stsTokenExchangeRequest{
