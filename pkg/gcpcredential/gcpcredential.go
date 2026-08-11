@@ -101,8 +101,6 @@ type ContainerRegistryProvider struct {
 	KSAToken                  string
 	ServiceAccountAnnotations map[string]string
 	IdentityProvider          string
-	ProjectID                 string
-	WorkloadPool              string
 	STSEndpoint               string
 }
 
@@ -347,17 +345,9 @@ func (g *ContainerRegistryProvider) populateConfig(cfg credentialconfig.DockerCo
 
 // executeWorkloadIdentityExchange handles the direct workload identity token exchange
 func (g *ContainerRegistryProvider) executeWorkloadIdentityExchange(ctx context.Context, image string) (string, error) {
-	workloadPool := g.WorkloadPool
-	if workloadPool == "" {
-		if g.ProjectID == "" {
-			return "", fmt.Errorf("either workload-pool or project-id must be configured for Workload Identity exchange")
-		}
-		workloadPool = fmt.Sprintf("%s.svc.id.goog", g.ProjectID)
-	}
-
 	// Trade KSA token for a Google Federated Token via STS
-	klog.V(4).Infof("auth-provider-gcp: Executing STS exchange for Workload Pool: %s", workloadPool)
-	federatedToken, err := g.exchangeKSATokenForFederated(ctx, workloadPool)
+	klog.V(4).Infof("auth-provider-gcp: Executing STS exchange for Identity Provider: %s", g.IdentityProvider)
+	federatedToken, err := g.exchangeKSATokenForFederated(ctx, "")
 	if err != nil {
 		return "", fmt.Errorf("failed KSA->Federated STS exchange: %w", err)
 	}

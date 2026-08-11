@@ -84,7 +84,7 @@ func TestContainerRegistry(t *testing.T) {
 			return url.Parse(server.URL + req.URL.Path)
 		},
 	})
-	provider := MakeRegistryProvider(transport, "", nil, "", "", "", "")
+	provider := MakeRegistryProvider(transport, "", nil, "", "")
 	response, err := GetResponse(credentialproviderapi.CredentialProviderRequest{Image: dummyImage}, provider)
 	if err != nil {
 		t.Fatalf("Unexpected error while getting response: %s", err.Error())
@@ -160,7 +160,7 @@ func TestContainerRegistry_WorkloadIdentity(t *testing.T) {
 				return
 			}
 
-			expectedAudience := "https://container.googleapis.com/v1/projects/my-project/locations/us-central1/clusters/my-cluster"
+			expectedAudience := "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider"
 			if reqPayload.Audience != expectedAudience {
 				http.Error(w, fmt.Sprintf("unexpected audience %q", reqPayload.Audience), http.StatusBadRequest)
 				return
@@ -205,7 +205,7 @@ func TestContainerRegistry_WorkloadIdentity(t *testing.T) {
 
 	provider := MakeRegistryProvider(transport, ksaToken, map[string]string{
 		"iam.gke.io/enable-wi-image-pull": "true",
-	}, "https://container.googleapis.com/v1/projects/my-project/locations/us-central1/clusters/my-cluster", "my-project", "", "")
+	}, "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider", "")
 
 	req := credentialproviderapi.CredentialProviderRequest{
 		Image: dummyImage,
@@ -299,8 +299,6 @@ func TestContainerRegistry_WorkloadIdentity_NonDefaultUniverse(t *testing.T) {
 		ksaToken,
 		map[string]string{"iam.gke.io/enable-wi-image-pull": "true"},
 		"https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
-		"",
-		"my-project.example-universe.svc.id.goog",
 		"",
 	)
 
@@ -434,7 +432,7 @@ func TestMakeRegistryProvider(t *testing.T) {
 		"test-annotation": "test-value",
 	}
 
-	provider := MakeRegistryProvider(transport, token, annotations, "test-provider", "test-project-123", "test-project-123.example-universe.svc.id.goog", "https://sts.example-universe.goog/v1/token")
+	provider := MakeRegistryProvider(transport, token, annotations, "test-provider", "https://sts.example-universe.goog/v1/token")
 
 	if provider.KSAToken != token {
 		t.Errorf("expected KSAToken to be %q, got %q", token, provider.KSAToken)
@@ -447,14 +445,6 @@ func TestMakeRegistryProvider(t *testing.T) {
 
 	if provider.IdentityProvider != "test-provider" {
 		t.Errorf("expected IdentityProvider to be %q, got %q", "test-provider", provider.IdentityProvider)
-	}
-
-	if provider.ProjectID != "test-project-123" {
-		t.Errorf("expected ProjectID to be %q, got %q", "test-project-123", provider.ProjectID)
-	}
-
-	if provider.WorkloadPool != "test-project-123.example-universe.svc.id.goog" {
-		t.Errorf("expected WorkloadPool to be %q, got %q", "test-project-123.example-universe.svc.id.goog", provider.WorkloadPool)
 	}
 
 	if provider.STSEndpoint != "https://sts.example-universe.goog/v1/token" {
