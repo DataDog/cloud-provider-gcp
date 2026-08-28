@@ -42,9 +42,9 @@ const (
 
 // CredentialOptions contains a representation of the options passed to the credential provider.
 type CredentialOptions struct {
-	AuthFlow         string
-	IdentityProvider string
-	STSEndpoint      string
+	AuthFlow    string
+	STSAudience string
+	STSEndpoint string
 }
 
 // ErrInvalidSTSEndpoint is returned when --sts-endpoint is not a valid https URL.
@@ -103,7 +103,7 @@ func providerFromFlow(flow string, req credentialproviderapi.CredentialProviderR
 	transport := utilnet.SetTransportDefaults(&http.Transport{})
 	switch flow {
 	case gcrAuthFlow:
-		return provider.MakeRegistryProvider(transport, req.ServiceAccountToken, options.IdentityProvider, options.STSEndpoint), nil
+		return provider.MakeRegistryProvider(transport, req.ServiceAccountToken, options.STSAudience, options.STSEndpoint), nil
 	case dockerConfigAuthFlow:
 		return provider.MakeDockerConfigProvider(transport), nil
 	case dockerConfigURLAuthFlow:
@@ -115,8 +115,8 @@ func providerFromFlow(flow string, req credentialproviderapi.CredentialProviderR
 
 func getCredentials(options CredentialOptions) error {
 	klog.V(2).Infof("get-credentials (authFlow %s)", options.AuthFlow)
-	if options.IdentityProvider != "" {
-		klog.V(2).Infof("auth-provider-gcp: Workload Identity flow is enabled (identity-provider: %q)", options.IdentityProvider)
+	if options.STSAudience != "" {
+		klog.V(2).Infof("auth-provider-gcp: Workload Identity flow is enabled (sts-audience: %q)", options.STSAudience)
 	}
 	unparsedRequest, err := io.ReadAll(os.Stdin)
 	if err != nil {
@@ -147,7 +147,7 @@ func getCredentials(options CredentialOptions) error {
 
 func defineFlags(credCmd *cobra.Command, options *CredentialOptions) {
 	credCmd.Flags().StringVarP(&options.AuthFlow, "authFlow", "a", gcrAuthFlow, fmt.Sprintf("authentication flow (valid values are %q, %q, and %q)", gcrAuthFlow, dockerConfigAuthFlow, dockerConfigURLAuthFlow))
-	credCmd.Flags().StringVar(&options.IdentityProvider, "identity-provider", "", "Target Identity Provider URL to request federated tokens from. Only takes effect when --authFlow=gcr. If configured, it enables Workload Identity flow.")
+	credCmd.Flags().StringVar(&options.STSAudience, "sts-audience", "", "Target STS audience to request federated tokens for. Only takes effect when --authFlow=gcr. If configured, it enables Workload Identity flow.")
 	credCmd.Flags().StringVar(&options.STSEndpoint, "sts-endpoint", "", "Optional override for the Security Token Service (STS) endpoint URL (accepts https://<host> or https://<host>/v1/token). If unset, it is derived from GCE metadata universe/universe-domain as https://sts.<universe-domain>/v1/token, falling back to https://sts.googleapis.com/v1/token when universe-domain is not defined (404).")
 }
 
@@ -155,8 +155,8 @@ func validateFlags(options *CredentialOptions) error {
 	if options.AuthFlow != gcrAuthFlow && options.AuthFlow != dockerConfigAuthFlow && options.AuthFlow != dockerConfigURLAuthFlow {
 		return &AuthFlowFlagError{flagValue: options.AuthFlow}
 	}
-	if options.IdentityProvider != "" && options.AuthFlow != gcrAuthFlow {
-		klog.Warningf("auth-provider-gcp: --identity-provider was set but --authFlow is %q. This flag only has effect when --authFlow=gcr.", options.AuthFlow)
+	if options.STSAudience != "" && options.AuthFlow != gcrAuthFlow {
+		klog.Warningf("auth-provider-gcp: --sts-audience was set but --authFlow is %q. This flag only has effect when --authFlow=gcr.", options.AuthFlow)
 	}
 	if options.STSEndpoint != "" {
 		normalized, err := gcpcredential.NormalizeSTSEndpoint(options.STSEndpoint)

@@ -21,7 +21,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 	validToken := "dummyHeader.eyJpc3MiOiAiaHR0cHM6Ly9jb250YWluZXIuZ29vZ2xlYXBpcy5jb20vdjEvcHJvamVjdHMvbXktcHJvamVjdC9sb2NhdGlvbnMvdXMtY2VudHJhbDEvY2x1c3RlcnMvbXktY2x1c3RlciJ9.dummySignature"
 	tests := []struct {
 		name                string
-		identityProvider    string
+		stsAudience         string
 		serviceAccountToken string
 		metadataResponses   map[string]string
 		metadataStatusCodes map[string]int
@@ -34,7 +34,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 	}{
 		{
 			name:                "Direct Access Mode (Success)",
-			identityProvider:    "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+			stsAudience:         "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
 			serviceAccountToken: validToken,
 			stsResponse:         `{"access_token": "federated-token-xyz", "expires_in": 3600, "token_type": "Bearer"}`,
 			wantAudience:        "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
@@ -43,7 +43,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Direct Access Mode - Non-Default Universe Workload Pool and Universe Domain Metadata (Success)",
-			identityProvider:    "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			metadataResponses: map[string]string{
 				"universe/universe-domain": "example-universe.goog\n",
@@ -55,7 +55,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Direct Access Mode - Explicit STS Endpoint Override (Success)",
-			identityProvider:    "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			stsEndpoint:         "https://sts.custom-universe.goog/v1/token",
 			stsResponse:         `{"access_token": "federated-token-override", "expires_in": 3600, "token_type": "Bearer"}`,
@@ -66,7 +66,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Direct Access Mode - Base STS Endpoint Without Path Defaults to /v1/token (Success)",
-			identityProvider:    "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			stsEndpoint:         "https://sts.example-universe.goog",
 			stsResponse:         `{"access_token": "federated-token-base-url", "expires_in": 3600, "token_type": "Bearer"}`,
@@ -77,7 +77,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Fail Fast - Non-404 Universe Domain Metadata Error Does Not Fallback to Default STS",
-			identityProvider:    "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			metadataStatusCodes: map[string]int{
 				"universe/universe-domain": http.StatusServiceUnavailable,
@@ -92,7 +92,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Fail Fast - Non-HTTPS STS Endpoint Override Rejected",
-			identityProvider:    "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.example-universe.goog/v1/projects/example-universe:my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			stsEndpoint:         "http://sts.example-universe.goog/v1/token",
 			stsResponse:         `{"access_token": "should-not-be-called", "expires_in": 3600, "token_type": "Bearer"}`,
@@ -101,7 +101,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Direct Access Mode - Default Universe Domain Metadata (Success)",
-			identityProvider:    "https://container.googleapis.com/v1/projects/my-project/locations/us-central1/clusters/my-cluster",
+			stsAudience:         "https://container.googleapis.com/v1/projects/my-project/locations/us-central1/clusters/my-cluster",
 			serviceAccountToken: validToken,
 			metadataResponses: map[string]string{
 				"universe/universe-domain": "googleapis.com",
@@ -125,7 +125,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Fail Fast - Identity Provider Configured, STS Fails",
-			identityProvider:    "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+			stsAudience:         "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
 			serviceAccountToken: validToken,
 			metadataResponses: map[string]string{
 				"instance/service-accounts/default/token": `{"access_token": "node-sa-token", "expires_in": 3600}`,
@@ -136,7 +136,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Fail Fast - Identity Provider Configured, Token is Empty",
-			identityProvider:    "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+			stsAudience:         "//iam.googleapis.com/projects/my-project-number/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
 			serviceAccountToken: "",
 			metadataResponses: map[string]string{
 				"instance/service-accounts/default/token": `{"access_token": "node-sa-token", "expires_in": 3600}`,
@@ -146,7 +146,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 		},
 		{
 			name:                "Direct Access Mode - Configured Identity Provider (Success)",
-			identityProvider:    "https://custom-provider.com",
+			stsAudience:         "https://custom-provider.com",
 			serviceAccountToken: validToken,
 			stsResponse:         `{"access_token": "federated-token-custom", "expires_in": 3600, "token_type": "Bearer"}`,
 			wantAudience:        "https://custom-provider.com",
@@ -233,7 +233,7 @@ func TestProvide_WorkloadIdentity(t *testing.T) {
 				UseRegistryFromImage: true,
 			}
 			provider.KSAToken = tc.serviceAccountToken
-			provider.IdentityProvider = tc.identityProvider
+			provider.STSAudience = tc.stsAudience
 			provider.STSEndpoint = tc.stsEndpoint
 
 			image := tc.image
