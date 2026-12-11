@@ -123,6 +123,9 @@ func GetResponse(req credentialproviderapi.CredentialProviderRequest, provider c
 	for url, dockerConfig := range cfg {
 		response.Auth[url] = credentialproviderapi.AuthConfig{Username: dockerConfig.Username, Password: dockerConfig.Password}
 	}
+	if len(response.Auth) == 0 {
+		return nil, fmt.Errorf("no credentials found for image %q", req.Image)
+	}
 	cacheDuration, err := getCacheDuration()
 	if err != nil {
 		return nil, err
